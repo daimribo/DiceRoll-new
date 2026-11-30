@@ -1,4 +1,4 @@
-use serde_json::Value;
+use serde_json::Value::{self, Object};
 use std::fs;
 
 #[derive(Debug, Clone, Copy)]
@@ -47,7 +47,7 @@ pub struct Class {
     hit_die: u8,
     pub hit_points: u8,
     pub saving_throws: Vec<AttributeType>,
-    pub class_features: Vec<String>,
+    pub class_spells: Vec<String>,
 }
 
 pub struct Race {
@@ -277,7 +277,21 @@ impl Character {
 
         let c = class_obj.get(class_name).unwrap();
         let p = c.get("prof").unwrap();
-        let f = feat_obj.get("class_feats").unwrap();
+        let f = feat_obj.get("class_feats").unwrap()[class_name]["1"]
+            .as_object()
+            .unwrap();
+
+        let mut class_spells: Vec<String> = Vec::new();
+
+        for (feat_name, feat) in f {
+            let feat_type = feat["feat_type"].as_str().unwrap();
+            if feat_type == "spell" {
+                let spells = feat["spells"].as_array().unwrap();
+                for spell in spells {
+                    class_spells.push(spell.as_str().unwrap().to_string());
+                }
+            }
+        }
 
         Class {
             class_name: class_name.to_string(),
@@ -312,12 +326,7 @@ impl Character {
                 .iter()
                 .map(|v| Self::match_attributetype(v.as_str().unwrap()))
                 .collect(),
-            class_features: f[class_name]
-                .as_object()
-                .unwrap()
-                .keys()
-                .map(|v| v.to_string())
-                .collect(),
+            class_spells: class_spells,
         }
     }
 }

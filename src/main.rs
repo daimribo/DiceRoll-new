@@ -32,8 +32,10 @@ fn main() -> color_eyre::Result<()> {
         new_character.character_languages
     );
     println!(
-        "\nThey can cast: {:?}, their race attacks are {:?}",
-        new_character.character_race.race_spells, new_character.character_race.race_attacks
+        "\nThey can cast: {:?},{:?}, their race attacks are {:?}",
+        new_character.character_race.race_spells,
+        new_character.character_class.class_spells,
+        new_character.character_race.race_attacks
     );
 
     color_eyre::install()?;
