@@ -1,6 +1,11 @@
 mod character_sheet;
 
 use character_sheet::Character;
+use color_eyre::owo_colors::AnsiColors::White;
+use ratatui::style::palette::tailwind::{SLATE, WHITE};
+use ratatui::style::{Color, Style, Stylize};
+use ratatui::text::Text;
+use ratatui::widgets::{Block, Paragraph, Widget, Wrap};
 use ratatui::{DefaultTerminal, Frame};
 
 //TRY CREATING CHARACTER CREATION MENU TO HANDLE ATTRIBUTES!!!
@@ -44,14 +49,33 @@ fn main() -> color_eyre::Result<()> {
 }
 
 fn app(terminal: &mut DefaultTerminal) -> std::io::Result<()> {
+    let character_creation_menu = construct_character_creation_menu();
     loop {
-        terminal.draw(render)?;
+        terminal.draw(|frame| {
+            render(frame, &character_creation_menu);
+        })?;
         if crossterm::event::read()?.is_key_press() {
             break Ok(());
         }
     }
 }
 
-fn render(frame: &mut Frame) {
-    frame.render_widget("hello world", frame.area());
+fn render(frame: &mut Frame, menu: &CharacterCreationMenuElements) {
+    let title = Block::bordered()
+        .title(menu.title.as_str())
+        .style(Style::new().blue().on_black().bold());
+
+    frame.render_widget(title, frame.area());
+}
+
+struct CharacterCreationMenuElements {
+    title: String,
+}
+
+fn construct_character_creation_menu() -> CharacterCreationMenuElements {
+    let title = "CHARACTER CREATION MENU";
+
+    CharacterCreationMenuElements {
+        title: title.to_string(),
+    }
 }
