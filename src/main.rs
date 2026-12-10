@@ -1,10 +1,10 @@
 mod character_sheet;
 
 use character_sheet::Character;
-use color_eyre::owo_colors::AnsiColors::White;
+use ratatui::layout::{Constraint, Layout};
 use ratatui::style::palette::tailwind::{SLATE, WHITE};
 use ratatui::style::{Color, Style, Stylize};
-use ratatui::text::Text;
+use ratatui::text::{Text, ToText};
 use ratatui::widgets::{Block, Paragraph, Widget, Wrap};
 use ratatui::{DefaultTerminal, Frame};
 
@@ -44,12 +44,12 @@ fn main() -> color_eyre::Result<()> {
     );
 
     color_eyre::install()?;
-    ratatui::run(app)?;
+    ratatui::run(|terminal| app(terminal, new_character))?;
     Ok(())
 }
 
-fn app(terminal: &mut DefaultTerminal) -> std::io::Result<()> {
-    let character_creation_menu = construct_character_creation_menu();
+fn app(terminal: &mut DefaultTerminal, character: Character) -> std::io::Result<()> {
+    let character_creation_menu = construct_character_creation_menu(character);
     loop {
         terminal.draw(|frame| {
             render(frame, &character_creation_menu);
@@ -61,21 +61,44 @@ fn app(terminal: &mut DefaultTerminal) -> std::io::Result<()> {
 }
 
 fn render(frame: &mut Frame, menu: &CharacterCreationMenuElements) {
-    let title = Block::bordered()
-        .title(menu.title.as_str())
+    let main_block = Block::bordered()
+        .title(menu.main_title.as_str())
         .style(Style::new().blue().on_black().bold());
 
-    frame.render_widget(title, frame.area());
+    let character_info_block = Block::bordered()
+        .title(menu.character_info_title.as_str())
+        .style(Style::new().red().bold());
+
+    let character_info_text = Text::from(format!(
+        "NAME: {}\nRACE: {}\nCLASS: {}",
+        &menu.character.character_name,
+        &menu.character.character_race.race_name,
+        &menu.character.character_class.class_name,
+    ));
+
+    let [left, right] =
+        Layout::horizontal([Constraint::Percentage(50); 2]).areas(main_block.inner(frame.area()));
+    let [left_top, left_bottom] = Layout::vertical([Constraint::Percentage(60); 2]).areas(left);
+    let inside_character_info_block = character_info_block.inner(left_top);
+
+    frame.render_widget(main_block, frame.area());
+    frame.render_widget(character_info_block, left_top);
+    frame.render_widget(character_info_text, inside_character_info_block);
 }
 
 struct CharacterCreationMenuElements {
-    title: String,
+    main_title: String,
+    character_info_title: String,
+    character: Character,
 }
 
-fn construct_character_creation_menu() -> CharacterCreationMenuElements {
-    let title = "CHARACTER CREATION MENU";
+fn construct_character_creation_menu(character: Character) -> CharacterCreationMenuElements {
+    let main_title = "CHARACTER CREATION MENU";
+    let character_info_title = "CHARACTER";
 
     CharacterCreationMenuElements {
-        title: title.to_string(),
+        main_title: main_title.to_string(),
+        character_info_title: character_info_title.to_string(),
+        character: character,
     }
 }
