@@ -70,6 +70,78 @@ pub struct Character {
     pub character_languages: Vec<String>,
 }
 
+pub struct ParsedJsons {
+    pub races: Vec<Race>,
+    pub classes: Vec<Class>,
+}
+
+fn match_attributetype(attribute_str: &str) -> AttributeType {
+    let attribute_type = match attribute_str {
+        "STR" => AttributeType::STR,
+        "DEX" => AttributeType::DEX,
+        "CONST" => AttributeType::CONST,
+        "INT" => AttributeType::INT,
+        "WIS" => AttributeType::WIS,
+        "CHAR" => AttributeType::CHAR,
+        _ => panic!("Unknown attribute"),
+    };
+    return attribute_type;
+}
+
+fn get_save(dmg_type: DMGType) -> AttributeType {
+    let attribute_type = match dmg_type {
+        DMGType::ACID => AttributeType::DEX,
+        DMGType::COLD => AttributeType::CONST,
+        DMGType::FIRE => AttributeType::DEX,
+        DMGType::FORCE => AttributeType::STR,
+        DMGType::LIGHTNING => AttributeType::DEX,
+        DMGType::NECROTIC => AttributeType::CONST,
+        DMGType::POISON => AttributeType::CONST,
+        DMGType::PSYCHIC => AttributeType::INT,
+        DMGType::RADIANT => AttributeType::CONST,
+        DMGType::THUNDER => AttributeType::CONST,
+        _ => panic!("Unknown damage type"),
+    };
+    return attribute_type;
+}
+
+fn parse_jsons() -> ParsedJsons {
+    let race_data = fs::read_to_string("data/races.json").expect("Failed to read races.json");
+    let feat_data = fs::read_to_string("data/feats.json").expect("Failed to read feats.json");
+
+    let race_obj: Value = serde_json::from_str(&race_data).expect("Invalid JSON");
+    let feat_obj: Value = serde_json::from_str(&feat_data).expect("Invalid JSON");
+
+    let mut races: Vec<Race> = Vec::new();
+
+    for (race_name, race_data) in race_obj.as_object().unwrap() {
+        let mut race: Race;
+        race.race_name = race_name.to_string();
+        race.darkvision = race_data["darkvision"].as_bool().unwrap();
+        race.attribute_bonus = race_data["attributes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| match_attributetype(v.as_str().unwrap()))
+            .collect();
+        race.race_languages = race_data["languages"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v.as_str().unwrap().to_string())
+            .collect();
+
+        let race_feats = feat_obj["race_feats"][race_name].as_object().unwrap();
+        for (feat_name, feat_data) in race_feats {}
+        races.push(race);
+    }
+
+    ParsedJsons {
+        races: (),
+        classes: (),
+    }
+}
+
 impl Character {
     pub fn new(character_name: &str, race_name: &str, class_name: &str) -> Self {
         let race = Self::get_race(race_name);
@@ -163,36 +235,6 @@ impl Character {
             _ => panic!("no dmg type!"),
         };
         return dmg_type;
-    }
-
-    fn match_attributetype(attribute_str: &str) -> AttributeType {
-        let attribute_type = match attribute_str {
-            "STR" => AttributeType::STR,
-            "DEX" => AttributeType::DEX,
-            "CONST" => AttributeType::CONST,
-            "INT" => AttributeType::INT,
-            "WIS" => AttributeType::WIS,
-            "CHAR" => AttributeType::CHAR,
-            _ => panic!("Unknown attribute"),
-        };
-        return attribute_type;
-    }
-
-    fn get_save(dmg_type: DMGType) -> AttributeType {
-        let attribute_type = match dmg_type {
-            DMGType::ACID => AttributeType::DEX,
-            DMGType::COLD => AttributeType::CONST,
-            DMGType::FIRE => AttributeType::DEX,
-            DMGType::FORCE => AttributeType::STR,
-            DMGType::LIGHTNING => AttributeType::DEX,
-            DMGType::NECROTIC => AttributeType::CONST,
-            DMGType::POISON => AttributeType::CONST,
-            DMGType::PSYCHIC => AttributeType::INT,
-            DMGType::RADIANT => AttributeType::CONST,
-            DMGType::THUNDER => AttributeType::CONST,
-            _ => panic!("Unknown damage type"),
-        };
-        return attribute_type;
     }
 
     fn get_race(race_name: &str) -> Race {
