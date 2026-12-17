@@ -90,6 +90,7 @@ fn app(terminal: &mut DefaultTerminal, data: &ParsedJsons) -> std::io::Result<()
     let mut selected_tab: usize = 0;
 
     let mut list_selection_race = ListState::default().with_selected(Some(0));
+    let mut list_selection_ancestry = ListState::default().with_selected(Some(0));
     let mut list_selection_class = ListState::default().with_selected(Some(0));
 
     loop {
@@ -99,6 +100,7 @@ fn app(terminal: &mut DefaultTerminal, data: &ParsedJsons) -> std::io::Result<()
                 data,
                 selected_tab,
                 &mut list_selection_race,
+                &mut list_selection_ancestry,
                 &mut list_selection_class,
             );
         })?;
@@ -107,13 +109,14 @@ fn app(terminal: &mut DefaultTerminal, data: &ParsedJsons) -> std::io::Result<()
             if key.kind == KeyEventKind::Press {
                 let selected_tab_list = match selected_tab {
                     0 => &mut list_selection_race,
-                    1 => &mut list_selection_class,
+                    1 => &mut list_selection_ancestry,
+                    2 => &mut list_selection_class,
                     _ => panic!("no such tab!"),
                 };
                 match key.code {
                     KeyCode::Char('q') => break Ok(()),
-                    KeyCode::Left => selected_tab = (selected_tab + 1) % 2,
-                    KeyCode::Right => selected_tab = (selected_tab + 1) % 2,
+                    KeyCode::Left => selected_tab = (selected_tab + 1) % 3,
+                    KeyCode::Right => selected_tab = (selected_tab + 1) % 3,
                     KeyCode::Up => selected_tab_list.select_previous(),
                     KeyCode::Down => selected_tab_list.select_next(),
                     _ => {}
@@ -128,6 +131,7 @@ fn render(
     data: &ParsedJsons,
     selected_tab: usize,
     list_selection_race: &mut ListState,
+    list_selection_ancestry: &mut ListState,
     list_selection_class: &mut ListState,
 ) {
     let main_block = Block::bordered()
@@ -138,12 +142,23 @@ fn render(
         .title("CHARACTER")
         .style(Style::new().red().bold());
 
+    let mut ancestry_selection = "none".to_string();
+    if data.races[list_selection_race.selected().unwrap_or(0)]
+        .ancestry
+        .len()
+        != 0
+    {
+        ancestry_selection = data.races[list_selection_race.selected().unwrap_or(0)].ancestry
+            [list_selection_ancestry.selected().unwrap_or(0)]
+        .clone();
+    }
     let character_info_text = Text::from(format!(
-        "NAME: \nRACE: {}\nCLASS: {}",
+        "NAME: \nRACE: {}\nANCESTRY: {}\nCLASS: {}",
         data.races[list_selection_race.selected().unwrap_or(0)].race_name,
+        ancestry_selection,
         data.classes[list_selection_class.selected().unwrap_or(0)].class_name,
     ));
-    let data_tabs = Tabs::new(vec!["RACE", "CLASS"])
+    let data_tabs = Tabs::new(vec!["RACE", "ANCESTRY", "CLASS"])
         .style(Color::White)
         .highlight_style(Style::default().magenta().on_black().bold())
         .select(selected_tab)
@@ -164,6 +179,7 @@ fn render(
         inside_data_tabs,
         selected_tab,
         list_selection_race,
+        list_selection_ancestry,
         list_selection_class,
         data,
     );
@@ -185,6 +201,26 @@ fn render_race_list(
     for race in race_data {
         items.push(race.race_name.to_string());
     }
+    let list = List::new(items)
+        .style(Color::White)
+        .highlight_style(Modifier::REVERSED)
+        .highlight_symbol("> ");
+    frame.render_stateful_widget(list, area, list_selection);
+}
+
+fn render_ancestry_list(
+    frame: &mut Frame,
+    area: Rect,
+    list_selection: &mut ListState,
+    selected_race: &Race,
+) {
+    let mut items: Vec<String> = Vec::new();
+    if selected_race.ancestry.len() != 0 {
+        items = selected_race.ancestry.clone();
+    } else {
+        items.push("race has no ancestry!".to_string());
+    }
+
     let list = List::new(items)
         .style(Color::White)
         .highlight_style(Modifier::REVERSED)
@@ -214,14 +250,19 @@ fn render_character_creation_menu_content(
     area: Rect,
     selected_tab: usize,
     list_selection_race: &mut ListState,
+    list_selection_ancestry: &mut ListState,
     list_selection_class: &mut ListState,
     data: &ParsedJsons,
 ) {
     match selected_tab {
-        0 => {
-            render_race_list(frame, area, list_selection_race, &data.races);
-        }
-        1 => render_class_list(frame, area, list_selection_class, &data.classes),
+        0 => render_race_list(frame, area, list_selection_race, &data.races),
+        1 => render_ancestry_list(
+            frame,
+            area,
+            list_selection_ancestry,
+            &data.races[list_selection_race.selected().unwrap_or(0)],
+        ),
+        2 => render_class_list(frame, area, list_selection_class, &data.classes),
         _ => unreachable!(),
     }
 }
