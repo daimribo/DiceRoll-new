@@ -1,16 +1,19 @@
 mod character_sheet;
 
 use character_sheet::Character;
-use ratatui::layout::{Constraint, Layout};
+use crossterm::event::{KeyCode, KeyEventKind};
+use ratatui::layout::HorizontalAlignment::Center;
+use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::palette::tailwind::{SLATE, WHITE};
 use ratatui::style::{Color, Style, Stylize};
-use ratatui::text::{Text, ToText};
-use ratatui::widgets::{Block, Paragraph, Widget, Wrap};
-use ratatui::{DefaultTerminal, Frame};
+use ratatui::text::Text;
+use ratatui::widgets::{Block, Paragraph, Tabs};
+use ratatui::{DefaultTerminal, Frame, symbols};
 
 use crate::character_sheet::ParsedJsons;
 use crate::character_sheet::parse_jsons;
 
+use std::fmt::Alignment;
 use std::fs::File;
 use std::io::Write;
 
@@ -86,17 +89,27 @@ fn main() -> color_eyre::Result<()> {
 }
 
 fn app(terminal: &mut DefaultTerminal, data: &ParsedJsons) -> std::io::Result<()> {
+    let mut selected_tab: usize = 0;
     loop {
         terminal.draw(|frame| {
-            render(frame, data);
+            render(frame, data, selected_tab);
         })?;
-        if crossterm::event::read()?.is_key_press() {
-            break Ok(());
+        if let crossterm::event::Event::Key(key) = crossterm::event::read()? {
+            if key.code == crossterm::event::KeyCode::Char('q') {
+                break Ok(());
+            }
+            if key.kind == KeyEventKind::Press {
+                match key.code {
+                    KeyCode::Left => selected_tab = (selected_tab + 2 - 1) % 2,
+                    KeyCode::Right => selected_tab = (selected_tab + 1) % 2,
+                    _ => {}
+                }
+            }
         }
     }
 }
 
-fn render(frame: &mut Frame, data: &ParsedJsons) {
+fn render(frame: &mut Frame, data: &ParsedJsons, selected_tab: usize) {
     let main_block = Block::bordered()
         .title("CHARACTER CREATION MENU")
         .style(Style::new().blue().on_black().bold());
@@ -111,15 +124,36 @@ fn render(frame: &mut Frame, data: &ParsedJsons) {
         //&menu.character.character_race.race_name,
         //&menu.character.character_class.class_name,
     ));
+    let data_tabs = Tabs::new(vec!["RACE", "CLASS"])
+        .style(Color::White)
+        .highlight_style(Style::default().magenta().on_black().bold())
+        .select(selected_tab)
+        .divider(symbols::DOT)
+        .padding(" ", " ");
 
     let [left, right] =
         Layout::horizontal([Constraint::Percentage(50); 2]).areas(main_block.inner(frame.area()));
+    let [right_top, right_bottom] = Layout::vertical([Constraint::Percentage(60); 2]).areas(right);
     let [left_top, left_bottom] = Layout::vertical([Constraint::Percentage(60); 2]).areas(left);
     let inside_character_info_block = character_info_block.inner(left_top);
 
     frame.render_widget(main_block, frame.area());
     frame.render_widget(character_info_block, left_top);
     frame.render_widget(character_info_text, inside_character_info_block);
+    frame.render_widget(data_tabs, right_top);
+}
+
+pub fn render_chracter_creation_menu_content(frame: &mut Frame, area: Rect, selected_tab: usize) {
+    let text = match selected_tab {
+        0 => "Great terminal interfaces start with a single widget.".into(),
+        1 => "In the terminal, we don't just render widgets; we create dreams.".into(),
+        2 => "Render boldly, style with purpose.".bold(),
+        _ => unreachable!(),
+    };
+    let block = Paragraph::new(text)
+        .alignment(Center)
+        .block(Block::bordered());
+    frame.render_widget(block, area);
 }
 
 /*struct CharacterCreationMenuElements {
