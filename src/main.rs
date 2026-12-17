@@ -11,6 +11,9 @@ use ratatui::{DefaultTerminal, Frame};
 use crate::character_sheet::ParsedJsons;
 use crate::character_sheet::parse_jsons;
 
+use std::fs::File;
+use std::io::Write;
+
 //TRY CREATING CHARACTER CREATION MENU TO HANDLE ATTRIBUTES!!!
 //THEN LEARN HOW TO HANDLE JSON FEATURE READING
 
@@ -46,12 +49,13 @@ fn main() -> color_eyre::Result<()> {
         new_character.character_race.race_attacks
     );*/
 
-    let all_data: ParsedJsons = parse_jsons();
+    let data: ParsedJsons = parse_jsons();
+    let mut log = File::create("data.log")?;
 
-    for race in all_data.races {
-        println!(
-            "{}, ancestry: {:?}, darkvision? {}, this race knows: {:?} attribute bonus: {:?},
-             immunities: {:?}, resistances: {:?}, advantages: {:?}, spells: {:?}, attacks: {:?}\n",
+    for race in &data.races {
+        let _ = writeln!(
+            log,
+            "*{}*\nancestry: {:?}\ndarkvision? {}\nthis race knows: {:?}\nattribute bonus: {:?}\nimmunities: {:?}\nresistances: {:?}\nadvantages: {:?}\nspells: {:?}\nattacks: {:?}\n",
             race.race_name,
             race.ancestry,
             race.darkvision,
@@ -64,27 +68,27 @@ fn main() -> color_eyre::Result<()> {
             race.race_attacks
         );
     }
-    for class in all_data.classes {
-        println!(
-            "{}, armor proficiency: {:?}, weapons proficiency: {:?}, tools proficiency: {:?}, saving throws: {:?}",
+    for class in &data.classes {
+        let _ = writeln!(
+            log,
+            "*{}*\narmor proficiency: {:?}\nweapons proficiency: {:?}\ntools proficiency: {:?}\nsaving throws: {:?}",
             class.class_name,
             class.armor_prof,
             class.weapon_prof,
             class.tool_prof,
             class.saving_throws
-        )
+        );
     }
 
     color_eyre::install()?;
-    //ratatui::run(|terminal| app(terminal, new_character))?;
+    ratatui::run(|terminal| app(terminal, &data))?;
     Ok(())
 }
 
-fn app(terminal: &mut DefaultTerminal, character: Character) -> std::io::Result<()> {
-    let character_creation_menu = construct_character_creation_menu(character);
+fn app(terminal: &mut DefaultTerminal, data: &ParsedJsons) -> std::io::Result<()> {
     loop {
         terminal.draw(|frame| {
-            render(frame, &character_creation_menu);
+            render(frame, data);
         })?;
         if crossterm::event::read()?.is_key_press() {
             break Ok(());
@@ -92,20 +96,20 @@ fn app(terminal: &mut DefaultTerminal, character: Character) -> std::io::Result<
     }
 }
 
-fn render(frame: &mut Frame, menu: &CharacterCreationMenuElements) {
+fn render(frame: &mut Frame, data: &ParsedJsons) {
     let main_block = Block::bordered()
-        .title(menu.main_title.as_str())
+        .title("CHARACTER CREATION MENU")
         .style(Style::new().blue().on_black().bold());
 
     let character_info_block = Block::bordered()
-        .title(menu.character_info_title.as_str())
+        .title("CHARACTER")
         .style(Style::new().red().bold());
 
     let character_info_text = Text::from(format!(
-        "NAME: {}\nRACE: {}\nCLASS: {}",
-        &menu.character.character_name,
-        &menu.character.character_race.race_name,
-        &menu.character.character_class.class_name,
+        "NAME: \nRACE: \nCLASS: ",
+        //&menu.character.character_name,
+        //&menu.character.character_race.race_name,
+        //&menu.character.character_class.class_name,
     ));
 
     let [left, right] =
@@ -118,19 +122,17 @@ fn render(frame: &mut Frame, menu: &CharacterCreationMenuElements) {
     frame.render_widget(character_info_text, inside_character_info_block);
 }
 
-struct CharacterCreationMenuElements {
+/*struct CharacterCreationMenuElements {
     main_title: String,
     character_info_title: String,
-    character: Character,
-}
+}*/
 
-fn construct_character_creation_menu(character: Character) -> CharacterCreationMenuElements {
+/*fn construct_character_creation_menu(character: Character) -> CharacterCreationMenuElements {
     let main_title = "CHARACTER CREATION MENU";
     let character_info_title = "CHARACTER";
 
     CharacterCreationMenuElements {
         main_title: main_title.to_string(),
         character_info_title: character_info_title.to_string(),
-        character: character,
     }
-}
+}*/
