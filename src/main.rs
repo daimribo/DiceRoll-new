@@ -8,11 +8,14 @@ use ratatui::text::{Text, ToText};
 use ratatui::widgets::{Block, Paragraph, Widget, Wrap};
 use ratatui::{DefaultTerminal, Frame};
 
+use crate::character_sheet::ParsedJsons;
+use crate::character_sheet::parse_jsons;
+
 //TRY CREATING CHARACTER CREATION MENU TO HANDLE ATTRIBUTES!!!
 //THEN LEARN HOW TO HANDLE JSON FEATURE READING
 
 fn main() -> color_eyre::Result<()> {
-    let mut new_character = Character::new("Josuke Higashikata", "dragonborn", "paladin");
+    /*let mut new_character = Character::new("Josuke Higashikata", "dragonborn", "paladin");
     new_character.level_up();
     new_character.level_up();
 
@@ -41,10 +44,39 @@ fn main() -> color_eyre::Result<()> {
         new_character.character_race.race_spells,
         new_character.character_class.class_spells,
         new_character.character_race.race_attacks
-    );
+    );*/
+
+    let all_data: ParsedJsons = parse_jsons();
+
+    for race in all_data.races {
+        println!(
+            "{}, ancestry: {:?}, darkvision? {}, this race knows: {:?} attribute bonus: {:?},
+             immunities: {:?}, resistances: {:?}, advantages: {:?}, spells: {:?}, attacks: {:?}\n",
+            race.race_name,
+            race.ancestry,
+            race.darkvision,
+            race.race_languages,
+            race.attribute_bonus,
+            race.race_immunities,
+            race.race_resistances,
+            race.race_advantages,
+            race.race_spells,
+            race.race_attacks
+        );
+    }
+    for class in all_data.classes {
+        println!(
+            "{}, armor proficiency: {:?}, weapons proficiency: {:?}, tools proficiency: {:?}, saving throws: {:?}",
+            class.class_name,
+            class.armor_prof,
+            class.weapon_prof,
+            class.tool_prof,
+            class.saving_throws
+        )
+    }
 
     color_eyre::install()?;
-    ratatui::run(|terminal| app(terminal, new_character))?;
+    //ratatui::run(|terminal| app(terminal, new_character))?;
     Ok(())
 }
 

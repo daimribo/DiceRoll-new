@@ -2,7 +2,7 @@ use serde_json::Value::{self, Object};
 use std::fs;
 
 #[derive(Debug, Clone, Copy)]
-enum AttributeType {
+pub enum AttributeType {
     STR,
     DEX,
     CONST,
@@ -50,13 +50,24 @@ pub struct Class {
     pub class_spells: Vec<String>,
 }
 
+/*pub struct Ancestry {
+    pub name: String,
+    pub race_immunities: Vec<DMGType>,
+    pub race_resistances: Vec<DMGType>,
+    pub race_spells: Vec<String>,
+    pub race_attacks: Vec<String>,
+}*/
+
 pub struct Race {
     pub race_name: String,
     pub darkvision: bool,
-    race_languages: Vec<String>,
-    attribute_bonus: Vec<AttributeType>,
+    pub race_languages: Vec<String>,
+    pub attribute_bonus: Vec<AttributeType>,
+    //pub ancestry: Vec<Ancestry>,
+    pub ancestry: Vec<String>,
     pub race_immunities: Vec<DMGType>,
     pub race_resistances: Vec<DMGType>,
+    pub race_advantages: Vec<DMGType>,
     pub race_spells: Vec<String>,
     pub race_attacks: Vec<String>,
 }
@@ -70,10 +81,10 @@ pub struct Character {
     pub character_languages: Vec<String>,
 }
 
-fn get_features(feat_obj: Value, feat_type: &str) -> Vec<String> {
+fn get_features(feat_obj: &Value) -> Vec<String> {
     let mut result: Vec<String> = Vec::new();
 
-    match feat_type {
+    match feat_obj.get("feat_type").unwrap().as_str().unwrap() {
         "spell" => {
             let spells = feat_obj.get("spells").unwrap().as_object().unwrap();
 
@@ -110,8 +121,171 @@ fn get_features(feat_obj: Value, feat_type: &str) -> Vec<String> {
 
     result
 }
+pub struct ParsedJsons {
+    pub races: Vec<Race>,
+    pub classes: Vec<Class>,
+}
 
-impl Character {
+fn match_attributetype(attribute_str: &str) -> AttributeType {
+    let attribute_type = match attribute_str {
+        "STR" => AttributeType::STR,
+        "DEX" => AttributeType::DEX,
+        "CONST" => AttributeType::CONST,
+        "INT" => AttributeType::INT,
+        "WIS" => AttributeType::WIS,
+        "CHAR" => AttributeType::CHAR,
+        _ => panic!("Unknown attribute"),
+    };
+    return attribute_type;
+}
+
+fn get_save(dmg_type: DMGType) -> AttributeType {
+    let attribute_type = match dmg_type {
+        DMGType::ACID => AttributeType::DEX,
+        DMGType::COLD => AttributeType::CONST,
+        DMGType::FIRE => AttributeType::DEX,
+        DMGType::FORCE => AttributeType::STR,
+        DMGType::LIGHTNING => AttributeType::DEX,
+        DMGType::NECROTIC => AttributeType::CONST,
+        DMGType::POISON => AttributeType::CONST,
+        DMGType::PSYCHIC => AttributeType::INT,
+        DMGType::RADIANT => AttributeType::CONST,
+        DMGType::THUNDER => AttributeType::CONST,
+        _ => panic!("Unknown damage type"),
+    };
+    return attribute_type;
+}
+
+fn match_dmgtype(dmg_type_str: &str) -> DMGType {
+    let dmg_type = match dmg_type_str {
+        "ACID" => DMGType::ACID,
+        "COLD" => DMGType::COLD,
+        "FIRE" => DMGType::FIRE,
+        "FORCE" => DMGType::FORCE,
+        "LIGHTNING" => DMGType::LIGHTNING,
+        "NECROTIC" => DMGType::NECROTIC,
+        "POISON" => DMGType::POISON,
+        "PSYCHIC" => DMGType::PSYCHIC,
+        "RADIANT" => DMGType::RADIANT,
+        "THUNDER" => DMGType::THUNDER,
+        "BLUDGEONING" => DMGType::BLUDGEONING,
+        "PIERCING" => DMGType::PIERCING,
+        "SLASHING" => DMGType::SLASHING,
+        "SPELL" => DMGType::SPELL,
+        _ => panic!("no dmg type!"),
+    };
+    return dmg_type;
+}
+
+pub fn parse_jsons() -> ParsedJsons {
+    let race_jsondata = fs::read_to_string("data/races.json").expect("Failed to read races.json");
+    let class_jsondata =
+        fs::read_to_string("data/classes.json").expect("Failed to read classes.json");
+    let feat_jsondata = fs::read_to_string("data/feats.json").expect("Failed to read feats.json");
+
+    let race_obj: Value = serde_json::from_str(&race_jsondata).expect("Invalid JSON (races)");
+    let class_obj: Value = serde_json::from_str(&class_jsondata).expect("Invalid JSON (classes)");
+    let feat_obj: Value = serde_json::from_str(&feat_jsondata).expect("Invalid JSON (feats)");
+
+    let mut races: Vec<Race> = Vec::new();
+    let mut classes: Vec<Class> = Vec::new();
+
+    for (race_name, race_data) in race_obj.as_object().unwrap() {
+        let mut race = Race {
+            race_name: race_name.to_string(),
+            darkvision: race_data["darkvision"].as_bool().unwrap(),
+            race_languages: race_data["languages"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|v| v.as_str().unwrap().to_string())
+                .collect(),
+            attribute_bonus: race_data["attributes"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|v| match_attributetype(v.as_str().unwrap()))
+                .collect(),
+            ancestry: Vec::new(),
+            race_immunities: Vec::new(),
+            race_resistances: Vec::new(),
+            race_advantages: Vec::new(),
+            race_spells: Vec::new(),
+            race_attacks: Vec::new(),
+        };
+
+        let race_feats = feat_obj["race_feats"][race_name].as_object().unwrap();
+        for (feat_name, feat_data) in race_feats {
+            let feat_type = feat_data.get("feat_type").unwrap().as_str().unwrap();
+            if feat_type == "spell" {
+                race.race_spells = get_features(feat_data);
+            } else if feat_type == "immunity" {
+                let immunities = get_features(feat_data);
+                for immunity in immunities {
+                    race.race_immunities.push(match_dmgtype(&immunity));
+                }
+            } else if feat_type == "resistance" {
+                let resistances = get_features(feat_data);
+                for resistance in resistances {
+                    race.race_resistances.push(match_dmgtype(&resistance));
+                }
+            } else if feat_type == "advantage" {
+                let advantages = get_features(feat_data);
+                for advantage in advantages {
+                    race.race_advantages.push(match_dmgtype(&advantage));
+                }
+            } else if feat_type == "ancestry" {
+                let ancestry = get_features(feat_data);
+                for ancestor in ancestry {
+                    race.ancestry.push(ancestor);
+                }
+            }
+        }
+        races.push(race);
+    }
+
+    for (class_name, class_data) in class_obj.as_object().unwrap() {
+        let prof = class_data["prof"].as_object().unwrap();
+        let mut class = Class {
+            class_name: class_name.to_string(),
+            armor_prof: prof["armor"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|v| v.as_str().unwrap().to_string())
+                .collect(),
+            weapon_prof: prof["weapons"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|v| v.as_str().unwrap().to_string())
+                .collect(),
+            tool_prof: prof["tools"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|v| v.as_str().unwrap().to_string())
+                .collect(),
+            hit_die: class_data["hit_die"].as_u64().unwrap() as u8,
+            saving_throws: prof["saving_throws"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|v| match_attributetype(v.as_str().unwrap()))
+                .collect(),
+            hit_points: 0,
+            class_spells: Vec::new(),
+        };
+        classes.push(class);
+    }
+
+    ParsedJsons {
+        races: races,
+        classes: classes,
+    }
+}
+
+/*impl Character {
     pub fn new(character_name: &str, race_name: &str, class_name: &str) -> Self {
         let race = Self::get_race(race_name);
         let class = Self::get_class(class_name);
@@ -183,57 +357,6 @@ impl Character {
             AttributeType::WIS => self.character_attr.wisdom += 1,
             AttributeType::CHAR => self.character_attr.charisma += 1,
         }
-    }
-
-    fn match_dmgtype(dmg_type_str: &str) -> DMGType {
-        let dmg_type = match dmg_type_str {
-            "ACID" => DMGType::ACID,
-            "COLD" => DMGType::COLD,
-            "FIRE" => DMGType::FIRE,
-            "FORCE" => DMGType::FORCE,
-            "LIGHTNING" => DMGType::LIGHTNING,
-            "NECROTIC" => DMGType::NECROTIC,
-            "POISON" => DMGType::POISON,
-            "PSYCHIC" => DMGType::PSYCHIC,
-            "RADIANT" => DMGType::RADIANT,
-            "THUNDER" => DMGType::THUNDER,
-            "BLUDGEONING" => DMGType::BLUDGEONING,
-            "PIERCING" => DMGType::PIERCING,
-            "SLASHING" => DMGType::SLASHING,
-            "SPELL" => DMGType::SPELL,
-            _ => panic!("no dmg type!"),
-        };
-        return dmg_type;
-    }
-
-    fn match_attributetype(attribute_str: &str) -> AttributeType {
-        let attribute_type = match attribute_str {
-            "STR" => AttributeType::STR,
-            "DEX" => AttributeType::DEX,
-            "CONST" => AttributeType::CONST,
-            "INT" => AttributeType::INT,
-            "WIS" => AttributeType::WIS,
-            "CHAR" => AttributeType::CHAR,
-            _ => panic!("Unknown attribute"),
-        };
-        return attribute_type;
-    }
-
-    fn get_save(dmg_type: DMGType) -> AttributeType {
-        let attribute_type = match dmg_type {
-            DMGType::ACID => AttributeType::DEX,
-            DMGType::COLD => AttributeType::CONST,
-            DMGType::FIRE => AttributeType::DEX,
-            DMGType::FORCE => AttributeType::STR,
-            DMGType::LIGHTNING => AttributeType::DEX,
-            DMGType::NECROTIC => AttributeType::CONST,
-            DMGType::POISON => AttributeType::CONST,
-            DMGType::PSYCHIC => AttributeType::INT,
-            DMGType::RADIANT => AttributeType::CONST,
-            DMGType::THUNDER => AttributeType::CONST,
-            _ => panic!("Unknown damage type"),
-        };
-        return attribute_type;
     }
 
     fn get_race(race_name: &str) -> Race {
@@ -370,4 +493,4 @@ impl Character {
             class_spells: class_spells,
         }
     }
-}
+}*/
