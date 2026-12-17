@@ -4,16 +4,14 @@ use character_sheet::Character;
 use crossterm::event::{KeyCode, KeyEventKind};
 use ratatui::layout::HorizontalAlignment::Center;
 use ratatui::layout::{Constraint, Layout, Rect};
-use ratatui::style::palette::tailwind::{SLATE, WHITE};
-use ratatui::style::{Color, Style, Stylize};
-use ratatui::text::Text;
-use ratatui::widgets::{Block, Paragraph, Tabs};
+use ratatui::style::{Color, Modifier, Style, Stylize};
+use ratatui::text::{Text, ToText};
+use ratatui::widgets::{Block, List, ListState, Paragraph, Tabs};
 use ratatui::{DefaultTerminal, Frame, symbols};
 
-use crate::character_sheet::ParsedJsons;
-use crate::character_sheet::parse_jsons;
+use crate::character_sheet::{Class, ParsedJsons, Race, parse_jsons};
 
-use std::fmt::Alignment;
+use std::fmt::Display;
 use std::fs::File;
 use std::io::Write;
 
@@ -90,18 +88,34 @@ fn main() -> color_eyre::Result<()> {
 
 fn app(terminal: &mut DefaultTerminal, data: &ParsedJsons) -> std::io::Result<()> {
     let mut selected_tab: usize = 0;
+
+    let mut list_selection_race = ListState::default().with_selected(Some(0));
+    let mut list_selection_class = ListState::default().with_selected(Some(0));
+
     loop {
         terminal.draw(|frame| {
-            render(frame, data, selected_tab);
+            render(
+                frame,
+                data,
+                selected_tab,
+                &mut list_selection_race,
+                &mut list_selection_class,
+            );
         })?;
+
         if let crossterm::event::Event::Key(key) = crossterm::event::read()? {
-            if key.code == crossterm::event::KeyCode::Char('q') {
-                break Ok(());
-            }
             if key.kind == KeyEventKind::Press {
+                let selected_tab_list = match selected_tab {
+                    0 => &mut list_selection_race,
+                    1 => &mut list_selection_class,
+                    _ => panic!("no such tab!"),
+                };
                 match key.code {
-                    KeyCode::Left => selected_tab = (selected_tab + 2 - 1) % 2,
+                    KeyCode::Char('q') => break Ok(()),
+                    KeyCode::Left => selected_tab = (selected_tab + 1) % 2,
                     KeyCode::Right => selected_tab = (selected_tab + 1) % 2,
+                    KeyCode::Up => selected_tab_list.select_previous(),
+                    KeyCode::Down => selected_tab_list.select_next(),
                     _ => {}
                 }
             }
@@ -109,7 +123,13 @@ fn app(terminal: &mut DefaultTerminal, data: &ParsedJsons) -> std::io::Result<()
     }
 }
 
-fn render(frame: &mut Frame, data: &ParsedJsons, selected_tab: usize) {
+fn render(
+    frame: &mut Frame,
+    data: &ParsedJsons,
+    selected_tab: usize,
+    list_selection_race: &mut ListState,
+    list_selection_class: &mut ListState,
+) {
     let main_block = Block::bordered()
         .title("CHARACTER CREATION MENU")
         .style(Style::new().blue().on_black().bold());
@@ -119,10 +139,9 @@ fn render(frame: &mut Frame, data: &ParsedJsons, selected_tab: usize) {
         .style(Style::new().red().bold());
 
     let character_info_text = Text::from(format!(
-        "NAME: \nRACE: \nCLASS: ",
-        //&menu.character.character_name,
-        //&menu.character.character_race.race_name,
-        //&menu.character.character_class.class_name,
+        "NAME: \nRACE: {}\nCLASS: {}",
+        data.races[list_selection_race.selected().unwrap_or(0)].race_name,
+        data.classes[list_selection_class.selected().unwrap_or(0)].class_name,
     ));
     let data_tabs = Tabs::new(vec!["RACE", "CLASS"])
         .style(Color::White)
@@ -131,42 +150,78 @@ fn render(frame: &mut Frame, data: &ParsedJsons, selected_tab: usize) {
         .divider(symbols::DOT)
         .padding(" ", " ");
 
+    let tabs_block = Block::bordered().style(Style::new().white().bold());
+
     let [left, right] =
         Layout::horizontal([Constraint::Percentage(50); 2]).areas(main_block.inner(frame.area()));
     let [right_top, right_bottom] = Layout::vertical([Constraint::Percentage(60); 2]).areas(right);
     let [left_top, left_bottom] = Layout::vertical([Constraint::Percentage(60); 2]).areas(left);
     let inside_character_info_block = character_info_block.inner(left_top);
+    let inside_data_tabs = tabs_block.inner(right_top);
+
+    render_character_creation_menu_content(
+        frame,
+        inside_data_tabs,
+        selected_tab,
+        list_selection_race,
+        list_selection_class,
+        data,
+    );
 
     frame.render_widget(main_block, frame.area());
     frame.render_widget(character_info_block, left_top);
     frame.render_widget(character_info_text, inside_character_info_block);
+    frame.render_widget(tabs_block, right_top);
     frame.render_widget(data_tabs, right_top);
 }
 
-pub fn render_chracter_creation_menu_content(frame: &mut Frame, area: Rect, selected_tab: usize) {
-    let text = match selected_tab {
-        0 => "Great terminal interfaces start with a single widget.".into(),
-        1 => "In the terminal, we don't just render widgets; we create dreams.".into(),
-        2 => "Render boldly, style with purpose.".bold(),
-        _ => unreachable!(),
-    };
-    let block = Paragraph::new(text)
-        .alignment(Center)
-        .block(Block::bordered());
-    frame.render_widget(block, area);
+fn render_race_list(
+    frame: &mut Frame,
+    area: Rect,
+    list_selection: &mut ListState,
+    race_data: &Vec<Race>,
+) {
+    let mut items: Vec<String> = Vec::new();
+    for race in race_data {
+        items.push(race.race_name.to_string());
+    }
+    let list = List::new(items)
+        .style(Color::White)
+        .highlight_style(Modifier::REVERSED)
+        .highlight_symbol("> ");
+    frame.render_stateful_widget(list, area, list_selection);
 }
 
-/*struct CharacterCreationMenuElements {
-    main_title: String,
-    character_info_title: String,
-}*/
-
-/*fn construct_character_creation_menu(character: Character) -> CharacterCreationMenuElements {
-    let main_title = "CHARACTER CREATION MENU";
-    let character_info_title = "CHARACTER";
-
-    CharacterCreationMenuElements {
-        main_title: main_title.to_string(),
-        character_info_title: character_info_title.to_string(),
+fn render_class_list(
+    frame: &mut Frame,
+    area: Rect,
+    list_selection: &mut ListState,
+    class_data: &Vec<Class>,
+) {
+    let mut items: Vec<String> = Vec::new();
+    for class in class_data {
+        items.push(class.class_name.to_string());
     }
-}*/
+    let list = List::new(items)
+        .style(Color::White)
+        .highlight_style(Modifier::REVERSED)
+        .highlight_symbol("> ");
+    frame.render_stateful_widget(list, area, list_selection);
+}
+
+fn render_character_creation_menu_content(
+    frame: &mut Frame,
+    area: Rect,
+    selected_tab: usize,
+    list_selection_race: &mut ListState,
+    list_selection_class: &mut ListState,
+    data: &ParsedJsons,
+) {
+    match selected_tab {
+        0 => {
+            render_race_list(frame, area, list_selection_race, &data.races);
+        }
+        1 => render_class_list(frame, area, list_selection_class, &data.classes),
+        _ => unreachable!(),
+    }
+}
