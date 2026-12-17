@@ -70,6 +70,47 @@ pub struct Character {
     pub character_languages: Vec<String>,
 }
 
+fn get_features(feat_obj: Value, feat_type: &str) -> Vec<String> {
+    let mut result: Vec<String> = Vec::new();
+
+    match feat_type {
+        "spell" => {
+            let spells = feat_obj.get("spells").unwrap().as_object().unwrap();
+
+            for (_level, spell_list) in spells {
+                for spell in spell_list.as_array().unwrap() {
+                    result.push(spell.as_str().unwrap().to_string());
+                }
+            }
+        }
+        "advantage" | "immunity" | "resistance" => result.push(
+            feat_obj
+                .get("dmg_type")
+                .unwrap()
+                .as_str()
+                .unwrap()
+                .to_string(),
+        ),
+        "ancestry" => {
+            let types = feat_obj.get("types").unwrap().as_array().unwrap();
+            for type_object in types {
+                result.push(
+                    type_object
+                        .get("type")
+                        .unwrap()
+                        .as_str()
+                        .unwrap()
+                        .to_string(),
+                );
+            }
+        }
+        //"attack" =>
+        _ => {}
+    }
+
+    result
+}
+
 impl Character {
     pub fn new(character_name: &str, race_name: &str, class_name: &str) -> Self {
         let race = Self::get_race(race_name);
