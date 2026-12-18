@@ -53,6 +53,8 @@ fn main() -> color_eyre::Result<()> {
     let data: ParsedJsons = parse_jsons();
     let mut log = File::create("data.log")?;
 
+    let _ = writeln!(log, "==RACES==");
+
     for race in &data.races {
         let _ = writeln!(
             log,
@@ -69,6 +71,7 @@ fn main() -> color_eyre::Result<()> {
             race.race_attacks
         );
     }
+    let _ = writeln!(log, "==CLASSES==");
     for class in &data.classes {
         let _ = writeln!(
             log,
@@ -115,7 +118,7 @@ fn app(terminal: &mut DefaultTerminal, data: &ParsedJsons) -> std::io::Result<()
                 };
                 match key.code {
                     KeyCode::Char('q') => break Ok(()),
-                    KeyCode::Left => selected_tab = (selected_tab + 1) % 3,
+                    KeyCode::Left => selected_tab = (selected_tab + 3 - 1) % 3,
                     KeyCode::Right => selected_tab = (selected_tab + 1) % 3,
                     KeyCode::Up => selected_tab_list.select_previous(),
                     KeyCode::Down => selected_tab_list.select_next(),

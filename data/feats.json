@@ -26,23 +26,24 @@
             "Hellish Resistance": {
                 "feat_type": "resistance",
                 "dmg_type": "FIRE"
+            },
+            "Tiefling Ancestry": {
+                "feat_type": "ancestry"
             }
         },
         "dragonborn": {
             "Draconic Ancestry": {
                 "feat_type": "ancestry",
-                "types": [
-                    {
-                        "type": "black",
-                        "feats": [
-                            {
-                                "feat_type": "attack",
-                                "attack_name": "Breath Weapon",
-                                "dmg_type": "ACID"
-                            }
-                        ]
+                "Black": {
+                    "Breath Weapon": {
+                        "feat_type": "attack",
+                        "dmg_type": "ACID"
+                    },
+                    "Damage Resistance": {
+                        "feat_type": "resistance",
+                        "dmg_type": "ACID"
                     }
-                ]
+                }
             }
         }
     },
