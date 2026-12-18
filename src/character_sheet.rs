@@ -47,29 +47,31 @@ pub struct Class {
     hit_die: u8,
     pub hit_points: u8,
     pub saving_throws: Vec<AttributeType>,
-    pub class_spells: Vec<String>,
+    pub spells: Vec<String>,
 }
 
-/*pub struct Ancestry {
-    pub name: String,
-    pub race_immunities: Vec<DMGType>,
-    pub race_resistances: Vec<DMGType>,
-    pub race_spells: Vec<String>,
-    pub race_attacks: Vec<String>,
-}*/
+pub struct Ancestry {
+    pub ancestry_name: String,
+    pub attribute_bonus: Vec<AttributeType>,
+    pub immunities: Vec<DMGType>,
+    pub advantages: Vec<DMGType>,
+    pub resistances: Vec<DMGType>,
+    pub spells: Vec<String>,
+    pub attacks: Vec<String>,
+}
 
 pub struct Race {
     pub race_name: String,
     pub darkvision: bool,
-    pub race_languages: Vec<String>,
+    pub languages: Vec<String>,
     pub attribute_bonus: Vec<AttributeType>,
-    //pub ancestry: Vec<Ancestry>,
-    pub ancestry: Vec<String>,
-    pub race_immunities: Vec<DMGType>,
-    pub race_resistances: Vec<DMGType>,
-    pub race_advantages: Vec<DMGType>,
-    pub race_spells: Vec<String>,
-    pub race_attacks: Vec<String>,
+    pub ancestry: Vec<Ancestry>,
+    //pub ancestry: Vec<String>,
+    pub immunities: Vec<DMGType>,
+    pub resistances: Vec<DMGType>,
+    pub advantages: Vec<DMGType>,
+    pub spells: Vec<String>,
+    pub attacks: Vec<String>,
 }
 
 pub struct Character {
@@ -102,15 +104,19 @@ fn get_features(feat_obj: &Value) -> Vec<String> {
                 .unwrap()
                 .to_string(),
         ),
+        "attribute_increase" => feat_obj
+            .get("attributes")
+            .unwrap()
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| result.push(v.as_str().unwrap().to_string()))
+            .collect(),
         //"attack" =>
         _ => {}
     }
 
     result
-}
-pub struct ParsedJsons {
-    pub races: Vec<Race>,
-    pub classes: Vec<Class>,
 }
 
 fn match_attributetype(attribute_str: &str) -> AttributeType {
@@ -164,38 +170,112 @@ fn match_dmgtype(dmg_type_str: &str) -> DMGType {
     return dmg_type;
 }
 
+fn parse_ancestry(feats: &Value, ancestry: &mut Ancestry) {
+    for (feat_name, feat_data) in feats.as_object().unwrap() {
+        let feat_type = feat_data.get("feat_type").unwrap().as_str().unwrap();
+        match feat_type {
+            "spell" => {
+                ancestry.spells = get_features(feat_data);
+            }
+            "immunity" => {
+                let immunities = get_features(feat_data);
+                for immunity in immunities {
+                    ancestry.immunities.push(match_dmgtype(&immunity));
+                }
+            }
+            "resistance" => {
+                let resistances = get_features(feat_data);
+                for resistance in resistances {
+                    ancestry.resistances.push(match_dmgtype(&resistance));
+                }
+            }
+            "advantage" => {
+                let advantages = get_features(feat_data);
+                for advantage in advantages {
+                    ancestry.advantages.push(match_dmgtype(&advantage));
+                }
+            }
+            "attribute_increase" => feat_data
+                .get("attributes")
+                .unwrap()
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|v| {
+                    ancestry
+                        .attribute_bonus
+                        .push(match_attributetype(v.as_str().unwrap()))
+                })
+                .collect(),
+            _ => {}
+        }
+    }
+}
+
 fn parse_race(feats: &Value, race: &mut Race) {
     for (feat_name, feat_data) in feats.as_object().unwrap() {
         let feat_type = feat_data.get("feat_type").unwrap().as_str().unwrap();
-        if feat_type == "spell" {
-            race.race_spells = get_features(feat_data);
-        } else if feat_type == "immunity" {
-            let immunities = get_features(feat_data);
-            for immunity in immunities {
-                race.race_immunities.push(match_dmgtype(&immunity));
+        match feat_type {
+            "spell" => {
+                race.spells = get_features(feat_data);
             }
-        } else if feat_type == "resistance" {
-            let resistances = get_features(feat_data);
-            for resistance in resistances {
-                race.race_resistances.push(match_dmgtype(&resistance));
-            }
-        } else if feat_type == "advantage" {
-            let advantages = get_features(feat_data);
-            for advantage in advantages {
-                race.race_advantages.push(match_dmgtype(&advantage));
-            }
-        } else if feat_type == "ancestry" {
-            let ancestry = feat_data.as_object().unwrap();
-
-            for (ancestor_name, ancestor_data) in ancestry {
-                if ancestor_name == "feat_type" {
-                    continue;
+            "immunity" => {
+                let immunities = get_features(feat_data);
+                for immunity in immunities {
+                    race.immunities.push(match_dmgtype(&immunity));
                 }
-                race.ancestry.push(ancestor_name.clone());
-                parse_race(ancestor_data, race);
             }
+            "resistance" => {
+                let resistances = get_features(feat_data);
+                for resistance in resistances {
+                    race.resistances.push(match_dmgtype(&resistance));
+                }
+            }
+            "advantage" => {
+                let advantages = get_features(feat_data);
+                for advantage in advantages {
+                    race.advantages.push(match_dmgtype(&advantage));
+                }
+            }
+            "ancestry" => {
+                let ancestry = feat_data.as_object().unwrap();
+
+                for (ancestor_name, ancestor_data) in ancestry {
+                    if ancestor_name == "feat_type" {
+                        continue;
+                    }
+                    let mut ancestor = Ancestry {
+                        ancestry_name: ancestor_name.clone(),
+                        attribute_bonus: Vec::new(),
+                        immunities: Vec::new(),
+                        advantages: Vec::new(),
+                        resistances: Vec::new(),
+                        spells: Vec::new(),
+                        attacks: Vec::new(),
+                    };
+                    parse_ancestry(ancestor_data, &mut ancestor);
+                    race.ancestry.push(ancestor);
+                }
+            }
+            "attribute_increase" => feat_data
+                .get("attributes")
+                .unwrap()
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|v| {
+                    race.attribute_bonus
+                        .push(match_attributetype(v.as_str().unwrap()))
+                })
+                .collect(),
+            _ => {}
         }
     }
+}
+
+pub struct ParsedJsons {
+    pub races: Vec<Race>,
+    pub classes: Vec<Class>,
 }
 
 pub fn parse_jsons() -> ParsedJsons {
@@ -215,7 +295,7 @@ pub fn parse_jsons() -> ParsedJsons {
         let mut race = Race {
             race_name: race_name.to_string(),
             darkvision: race_data["darkvision"].as_bool().unwrap(),
-            race_languages: race_data["languages"]
+            languages: race_data["languages"]
                 .as_array()
                 .unwrap()
                 .iter()
@@ -228,11 +308,11 @@ pub fn parse_jsons() -> ParsedJsons {
                 .map(|v| match_attributetype(v.as_str().unwrap()))
                 .collect(),
             ancestry: Vec::new(),
-            race_immunities: Vec::new(),
-            race_resistances: Vec::new(),
-            race_advantages: Vec::new(),
-            race_spells: Vec::new(),
-            race_attacks: Vec::new(),
+            immunities: Vec::new(),
+            resistances: Vec::new(),
+            advantages: Vec::new(),
+            spells: Vec::new(),
+            attacks: Vec::new(),
         };
 
         parse_race(&feat_obj["race_feats"][race_name], &mut race);
@@ -269,7 +349,7 @@ pub fn parse_jsons() -> ParsedJsons {
                 .map(|v| match_attributetype(v.as_str().unwrap()))
                 .collect(),
             hit_points: 0,
-            class_spells: Vec::new(),
+            spells: Vec::new(),
         };
         classes.push(class);
     }
@@ -316,7 +396,7 @@ pub fn parse_jsons() -> ParsedJsons {
     pub fn level_up(&mut self) {
         let feat_data = fs::read_to_string("data/feats.json").expect("Failed to read feats.json");
         let feat_obj: Value = serde_json::from_str(&feat_data).expect("Invalid JSON");
-        let f = feat_obj.get("race_feats").unwrap()[self.character_race.race_name.clone()]
+        let f = feat_obj.get("race_feats").unwrap()[self.character_race.name.clone()]
             .as_object()
             .unwrap();
 

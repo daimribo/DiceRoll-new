@@ -26,7 +26,7 @@ fn main() -> color_eyre::Result<()> {
     println!(
         "\n{}'s race is {}, level is {} and class is {} so {:?}",
         new_character.character_name,
-        new_character.character_race.race_name,
+        new_character.character_race.name,
         new_character.character_level,
         new_character.character_class.class_name,
         new_character.character_attr
@@ -58,24 +58,38 @@ fn main() -> color_eyre::Result<()> {
     for race in &data.races {
         let _ = writeln!(
             log,
-            "*{}*\nancestry: {:?}\ndarkvision? {}\nthis race knows: {:?}\nattribute bonus: {:?}\nimmunities: {:?}\nresistances: {:?}\nadvantages: {:?}\nspells: {:?}\nattacks: {:?}\n",
+            "={}=\ndarkvision? {}\nthis race knows: {:?}\nattribute bonus: {:?}\nimmunities: {:?}\nresistances: {:?}\nadvantages: {:?}\nspells: {:?}\nattacks: {:?}\n",
             race.race_name,
-            race.ancestry,
             race.darkvision,
-            race.race_languages,
+            race.languages,
             race.attribute_bonus,
-            race.race_immunities,
-            race.race_resistances,
-            race.race_advantages,
-            race.race_spells,
-            race.race_attacks
+            race.immunities,
+            race.resistances,
+            race.advantages,
+            race.spells,
+            race.attacks
         );
+        let _ = writeln!(log, "={}'s subraces=", race.race_name);
+        for ancestor in &race.ancestry {
+            let _ = writeln!(
+                log,
+                "={}=\nattribute bonus: {:?}\nimmunities: {:?}\nresistances: {:?}\nadvantages: {:?}\nspells: {:?}\nattacks: {:?}\n",
+                ancestor.ancestry_name,
+                ancestor.attribute_bonus,
+                ancestor.immunities,
+                ancestor.resistances,
+                ancestor.advantages,
+                ancestor.spells,
+                ancestor.attacks
+            );
+        }
+        let _ = writeln!(log, "====\n");
     }
     let _ = writeln!(log, "==CLASSES==");
     for class in &data.classes {
         let _ = writeln!(
             log,
-            "*{}*\narmor proficiency: {:?}\nweapons proficiency: {:?}\ntools proficiency: {:?}\nsaving throws: {:?}",
+            "={}=\narmor proficiency: {:?}\nweapons proficiency: {:?}\ntools proficiency: {:?}\nsaving throws: {:?}",
             class.class_name,
             class.armor_prof,
             class.weapon_prof,
@@ -153,6 +167,7 @@ fn render(
     {
         ancestry_selection = data.races[list_selection_race.selected().unwrap_or(0)].ancestry
             [list_selection_ancestry.selected().unwrap_or(0)]
+        .ancestry_name
         .clone();
     }
     let character_info_text = Text::from(format!(
@@ -219,7 +234,9 @@ fn render_ancestry_list(
 ) {
     let mut items: Vec<String> = Vec::new();
     if selected_race.ancestry.len() != 0 {
-        items = selected_race.ancestry.clone();
+        for ancestor in &selected_race.ancestry {
+            items.push(ancestor.ancestry_name.clone());
+        }
     } else {
         items.push("race has no ancestry!".to_string());
     }

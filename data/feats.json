@@ -28,7 +28,15 @@
                 "dmg_type": "FIRE"
             },
             "Tiefling Ancestry": {
-                "feat_type": "ancestry"
+                "feat_type": "ancestry",
+                "Bloodline of Asmodeus": {
+                    "attr increase": {
+                        "feat_type": "attribute_increase",
+                        "attributes": [
+                            "INT"
+                        ]
+                    }
+                }
             }
         },
         "dragonborn": {
